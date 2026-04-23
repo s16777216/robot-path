@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Robot Path Simulation - Central Dispatcher</title>
+    <script type="module" crossorigin src="/robot-path/assets/index-BZvIU3lr.js"></script>
+    <link rel="modulepreload" crossorigin href="/robot-path/assets/rolldown-runtime-S-ySWqyJ.js">
+    <link rel="modulepreload" crossorigin href="/robot-path/assets/Geometry-CR9IUhYP.js">
+    <link rel="modulepreload" crossorigin href="/robot-path/assets/RenderTargetSystem-GUhSGJUH.js">
+    <link rel="modulepreload" crossorigin href="/robot-path/assets/getTextureBatchBindGroup-5oVa3Ps0.js">
+    <link rel="modulepreload" crossorigin href="/robot-path/assets/BufferResource-CBBQuPd7.js">
+    <link rel="modulepreload" crossorigin href="/robot-path/assets/canvasUtils-CvJ67vXq.js">
+    <link rel="modulepreload" crossorigin href="/robot-path/assets/CanvasPool-CC0juFaz.js">
+    <link rel="stylesheet" crossorigin href="/robot-path/assets/index-B89FYawX.css">
+  </head>
+  <body>
+    <div class="app-container">
+      <!-- 左側地圖區 -->
+      <main class="map-area">
+        <div id="app"></div>
+        <div id="map-header">
+          <h1>AGV 控制系統</h1>
+          <p id="current-mode">瀏覽模式</p>
+        </div>
+      </main>
+
+      <!-- 右側固定側邊欄 -->
+      <aside id="sidebar">
+        <div class="sidebar-section">
+          <h3>🎮 控制中心</h3>
+          <div class="button-grid">
+            <button id="play-pause-btn" title="播放/暫停"></button>
+            <button id="edit-map-btn" title="編輯地圖">🧱</button>
+            <button id="add-robot-btn" title="添加機器人">➕</button>
+            <button id="reset-pos-btn" title="重置位置">🔄</button>
+            <button id="clear-btn" class="danger-btn" title="清除所有機器人">🧹</button>
+          </div>
+        </div>
+
+        <div class="sidebar-section robot-list-section">
+          <h3>🤖 機器人列表 (<span id="robot-count">0</span>)</h3>
+          <div id="robot-list">
+            <!-- 由 JS 動態生成 -->
+          </div>
+        </div>
+      </aside>
+    </div>
+  </body>
+</html>
