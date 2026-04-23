@@ -1,4 +1,4 @@
-import type { GridNode, Point } from './types';
+import type { GridNode } from './types';
 
 export class MapModel {
     public nodes: GridNode[][] = [];

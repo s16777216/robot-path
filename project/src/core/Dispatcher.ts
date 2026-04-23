@@ -1,4 +1,4 @@
-import type { GridNode, LockState } from './types';
+import type { GridNode } from './types';
 import { MapModel } from './MapModel';
 
 export class Dispatcher {
