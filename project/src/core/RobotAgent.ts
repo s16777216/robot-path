@@ -33,13 +33,25 @@ export class RobotAgent {
       color,
       rotation: 0,
       priority,
+      taskQueue: [],
     };
     this.dispatcher = dispatcher;
 
     // 優先級越高，速度越快 (2.0 ~ 4.0)
-    this.maxSpeed = 2 + (priority * 0.2);
+    this.maxSpeed = 2 + priority * 0.2;
 
     this.resetReplanThreshold();
+  }
+
+  public addTask(pos: Point) {
+    this.state.taskQueue.push(pos);
+    // 如果目前沒事做，立刻執行新任務
+    if (this.state.status === 'IDLE' || this.state.status === 'ARRIVED') {
+        const nextTask = this.state.taskQueue.shift()!;
+        this.state.targetPos = nextTask;
+        this.state.status = 'IDLE';
+        this.needsReplan = true;
+    }
   }
 
   private resetReplanThreshold() {
@@ -166,10 +178,19 @@ private advanceToNextNode() {
 
     this.state.currentIndex++;
     if (this.state.currentIndex >= this.state.path.length) {
-        this.state.status = 'ARRIVED';
-        this.currentSpeed = 0;
         const lastNode = this.state.path[this.state.currentIndex - 1];
         this.dispatcher.releaseLock(this.state.id, lastNode.nodeId);
+        
+        if (this.state.taskQueue.length > 0) {
+            // 還有下一個任務
+            const nextTask = this.state.taskQueue.shift()!;
+            this.state.targetPos = nextTask;
+            this.state.status = 'IDLE'; // 設為 IDLE 會讓 main.ts 幫我們導航到 targetPos
+            this.needsReplan = true;
+        } else {
+            this.state.status = 'ARRIVED';
+            this.currentSpeed = 0;
+        }
     }
 }
 }

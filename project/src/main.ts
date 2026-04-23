@@ -31,6 +31,7 @@ async function init() {
     let nextColor = 0x00ff00;
     let isPainting = false;
     let paintMode: 'ADD' | 'REMOVE' = 'ADD';
+    let selectedRobotId: string | null = null;
 
     const addBtn = document.getElementById('add-robot-btn') as HTMLButtonElement;
     const clearBtn = document.getElementById('clear-btn') as HTMLButtonElement;
@@ -55,8 +56,13 @@ async function init() {
         editBtn.classList.toggle('active', mode === 'EDIT_OBSTACLES');
 
         if (mode === 'IDLE') {
-            modeText.innerText = isSimulating ? '模擬運行中' : '瀏覽模式 (暫停)';
-            modeText.style.color = isSimulating ? '#22c55e' : '#0ea5e9';
+            if (selectedRobotId) {
+                modeText.innerText = `已選取 ${selectedRobotId} - 點擊地圖增加任務`;
+                modeText.style.color = '#f59e0b';
+            } else {
+                modeText.innerText = isSimulating ? '模擬運行中' : '瀏覽模式 (暫停)';
+                modeText.style.color = isSimulating ? '#22c55e' : '#0ea5e9';
+            }
             addBtn.classList.remove('active');
             addBtn.innerText = '➕ 添加機器人';
         } else if (mode === 'SELECT_START') {
@@ -81,12 +87,14 @@ async function init() {
 
     editBtn.onclick = () => {
         mode = mode === 'EDIT_OBSTACLES' ? 'IDLE' : 'EDIT_OBSTACLES';
+        selectedRobotId = null;
         updateUI();
     };
 
     addBtn.onclick = () => {
         if (mode === 'IDLE' || mode === 'EDIT_OBSTACLES') {
             mode = 'SELECT_START';
+            selectedRobotId = null;
             nextColor = Math.floor(Math.random() * 16777215);
         } else {
             mode = 'IDLE';
@@ -103,6 +111,7 @@ async function init() {
         isSimulating = false;
         mode = 'IDLE';
         tempStart = null;
+        selectedRobotId = null;
         updateUI();
     };
 
@@ -114,11 +123,40 @@ async function init() {
         
         if (!node) return;
 
+        // 1. 編輯模式優先
         if (mode === 'EDIT_OBSTACLES') {
             isPainting = true;
             paintMode = node.isObstacle ? 'REMOVE' : 'ADD';
             node.isObstacle = paintMode === 'ADD';
             return;
+        }
+
+        // 2. 檢查是否點擊到現有機器人
+        if (mode === 'IDLE') {
+            const clickedRobot = robots.find(r => {
+                const dist = Math.sqrt(
+                    Math.pow(r.state.currentPos.x - pos.x, 2) + 
+                    Math.pow(r.state.currentPos.y - pos.y, 2)
+                );
+                return dist < 20; // 點擊判定半徑
+            });
+
+            if (clickedRobot) {
+                selectedRobotId = clickedRobot.state.id;
+                updateUI();
+                return;
+            } else if (selectedRobotId) {
+                // 如果已經選取了機器人，且點擊的是地圖空白處 -> 指派任務
+                const robot = robots.find(r => r.state.id === selectedRobotId);
+                if (robot && !node.isObstacle) {
+                    robot.addTask({ x: node.x, y: node.y });
+                    console.log(`[Task] Added task to ${selectedRobotId} at (${node.x}, ${node.y})`);
+                    updateUI();
+                    return;
+                }
+                selectedRobotId = null; // 點擊空地則取消選取
+                updateUI();
+            }
         }
 
         if (node.isObstacle) return;
@@ -184,23 +222,35 @@ async function init() {
 
                 if (robot.needsReplan) {
                     const currentNode = map.getNodeAt(robot.state.currentPos.x, robot.state.currentPos.y);
-                    const lastPathNode = robot.state.path[robot.state.path.length - 1];
-                    if (currentNode && lastPathNode) {
-                        const targetNode = map.getNodeAt(lastPathNode.x, lastPathNode.y);
-                        const blockedNode = robot.state.path[robot.state.currentIndex];
-                        
-                        if (targetNode && blockedNode) {
-                            const mapNode = map.getNodeAt(blockedNode.x, blockedNode.y);
-                            if (mapNode) {
-                                mapNode.isObstacle = true;
-                                const newPath = pathFinder.findPath(currentNode, targetNode);
-                                mapNode.isObstacle = false;
-                                if (newPath) {
-                                    robot.setPath(newPath);
-                                } else {
-                                    robot.incrementWaitCount();
-                                    robot.needsReplan = false;
+                    const targetNode = map.getNodeAt(robot.state.targetPos.x, robot.state.targetPos.y);
+                    
+                    if (currentNode && targetNode) {
+                        // 如果是正在移動中被擋住 (避障重算)
+                        if (robot.state.status === 'WAITING' || robot.state.status === 'MOVING') {
+                            const blockedNode = robot.state.path[robot.state.currentIndex];
+                            if (blockedNode) {
+                                const mapNode = map.getNodeAt(blockedNode.x, blockedNode.y);
+                                if (mapNode) {
+                                    mapNode.isObstacle = true;
+                                    const newPath = pathFinder.findPath(currentNode, targetNode);
+                                    mapNode.isObstacle = false;
+                                    if (newPath) {
+                                        robot.setPath(newPath);
+                                    } else {
+                                        robot.incrementWaitCount();
+                                        robot.needsReplan = false;
+                                    }
                                 }
+                            }
+                        } else {
+                            // 否則就是新任務重算 (IDLE 狀態)
+                            const newPath = pathFinder.findPath(currentNode, targetNode);
+                            if (newPath) {
+                                robot.setPath(newPath);
+                            } else {
+                                // 可能目標點被暫時擋住，稍後再試
+                                robot.incrementWaitCount();
+                                robot.needsReplan = false;
                             }
                         }
                     }
@@ -208,7 +258,10 @@ async function init() {
             }
         }
         mapView.render();
-        robotView.render(tempStart ? { ...tempStart, color: nextColor } : undefined);
+        robotView.render(
+            tempStart ? { ...tempStart, color: nextColor } : undefined,
+            selectedRobotId
+        );
     });
 
     console.log("Interactive Simulation Initialized");
