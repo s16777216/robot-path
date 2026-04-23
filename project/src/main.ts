@@ -40,11 +40,98 @@ async function init() {
     const editBtn = document.getElementById('edit-map-btn') as HTMLButtonElement;
     const modeText = document.getElementById('current-mode')!;
     const countText = document.getElementById('robot-count')!;
+    const robotList = document.getElementById('robot-list')!;
 
     let isSimulating = false;
+    const tasksExpandedState = new Map<string, boolean>();
+
+    const updateRobotSidebar = () => {
+        // 先紀錄目前的開闔狀態
+        const detailsElements = robotList.querySelectorAll('details');
+        detailsElements.forEach(det => {
+            const id = det.getAttribute('data-robot-id');
+            if (id) tasksExpandedState.set(id, det.open);
+        });
+
+        robotList.innerHTML = '';
+        
+        // 依 ID 排序顯示
+        const sortedRobots = [...robots].sort((a, b) => a.state.id.localeCompare(b.state.id));
+
+        sortedRobots.forEach(robot => {
+            const { id, color, status, priority, taskQueue, targetPos, currentPos } = robot.state;
+            const currentSpeed = (robot as any).currentSpeed;
+            const isSelected = id === selectedRobotId;
+            const isExpanded = tasksExpandedState.get(id) ?? false;
+
+            // 1. 建立任務清單 HTML
+            let activeTaskHtml = '';
+            let pendingTasksHtml = '';
+            
+            if (status !== 'ARRIVED' && status !== 'IDLE') {
+                const start = { x: Math.floor(currentPos.x / 40), y: Math.floor(currentPos.y / 40) };
+                const end = { x: Math.floor(targetPos.x / 40), y: Math.floor(targetPos.y / 40) };
+                activeTaskHtml = `<div class="task-item active">📍 (${start.x}, ${start.y}) → (${end.x}, ${end.y})</div>`;
+            }
+
+            let prevPoint = targetPos;
+            taskQueue.forEach((task, index) => {
+                const start = { x: Math.floor(prevPoint.x / 40), y: Math.floor(prevPoint.y / 40) };
+                const end = { x: Math.floor(task.x / 40), y: Math.floor(task.y / 40) };
+                pendingTasksHtml += `<div class="task-item">待辦 ${index + 1}: (${start.x}, ${start.y}) → (${end.x}, ${end.y})</div>`;
+                prevPoint = task;
+            });
+
+            const card = document.createElement('div');
+            card.className = `robot-card ${isSelected ? 'selected' : ''}`;
+            card.onclick = (e) => {
+                e.stopPropagation();
+                selectedRobotId = id;
+                updateUI();
+            };
+
+            card.innerHTML = `
+                <div class="robot-header">
+                    <div class="robot-color" style="background-color: #${color.toString(16).padStart(6, '0')}"></div>
+                    <div class="robot-id">${id}</div>
+                    <span class="status-badge status-${status}">${status}</span>
+                </div>
+                <div class="robot-stats">
+                    <span>優先級: ${priority}</span>
+                    <span>速度: ${currentSpeed.toFixed(1)} px/f</span>
+                </div>
+                <div class="task-list">
+                    <div style="font-size: 0.7rem; color: #64748b; margin-bottom: 4px; font-weight: 700;">任務清單:</div>
+                    ${activeTaskHtml || '<div style="font-size: 0.7rem; color: #475569;">無進行中任務</div>'}
+                    
+                    ${taskQueue.length > 0 ? `
+                        <details data-robot-id="${id}" ${isExpanded ? 'open' : ''}>
+                            <summary style="font-size: 0.7rem; color: #00e5ff; cursor: pointer; user-select: none;" onclick="event.stopPropagation()">
+                                更多待辦任務 (${taskQueue.length})
+                            </summary>
+                            <div style="margin-top: 5px;">
+                                ${pendingTasksHtml}
+                            </div>
+                        </details>
+                    ` : ''}
+                </div>
+            `;
+
+            // 為 details 綁定切換事件，即時更新 Map
+            const det = card.querySelector('details');
+            if (det) {
+                det.ontoggle = () => {
+                    tasksExpandedState.set(id, det.open);
+                };
+            }
+
+            robotList.appendChild(card);
+        });
+    };
 
     const updateUI = () => {
         countText.innerText = robots.length.toString();
+        updateRobotSidebar();
         
         if (isSimulating) {
             playPauseBtn.innerText = '⏸ 暫停模擬';
@@ -233,7 +320,8 @@ async function init() {
     for (let i = 5; i < 15; i++) map.setObstacle(15, i, true);
     for (let i = 10; i < 25; i++) map.setObstacle(i, 8, true);
 
-    // 6. Animation Loop
+    // 5. Animation loop
+    let frameCount = 0;
     app.pixiApp.ticker.add((time) => {
         if (isSimulating) {
             // 關鍵：依優先級排序 (從大到小)，讓優先級高的先申請資源
@@ -284,6 +372,12 @@ async function init() {
             tempStart ? { ...tempStart, color: nextColor } : undefined,
             selectedRobotId
         );
+
+        // 每 10 幀更新一次側邊欄，減輕瀏覽器負擔並修復 UI 互動問題 (例如 details 摺疊)
+        frameCount++;
+        if (frameCount % 10 === 0) {
+            updateRobotSidebar();
+        }
     });
 
     console.log("Interactive Simulation Initialized");

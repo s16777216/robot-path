@@ -137,3 +137,114 @@ span {
 #current-mode {
   color: #0ea5e9;
 }
+#robot-sidebar {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    bottom: 20px;
+    width: 280px;
+    background: rgba(15, 23, 42, 0.85);
+    backdrop-filter: blur(10px);
+    padding: 20px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+    overflow-y: auto;
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+}
+
+#robot-sidebar h3 {
+    margin: 0 0 15px 0;
+    color: #00e5ff;
+    font-size: 1.1rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    padding-bottom: 10px;
+}
+
+.robot-card {
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    transition: all 0.2s ease;
+}
+
+.robot-card.selected {
+    border-color: #f59e0b;
+    background: rgba(245, 158, 11, 0.1);
+}
+
+.robot-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.robot-color {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 1px solid white;
+}
+
+.robot-id {
+    font-weight: 700;
+    font-size: 0.9rem;
+    flex: 1;
+}
+
+.status-badge {
+    font-size: 0.7rem;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-weight: 600;
+}
+
+.status-MOVING { background: #22c55e; color: white; }
+.status-WAITING { background: #eab308; color: black; }
+.status-IDLE { background: #3b82f6; color: white; }
+.status-ARRIVED { background: #64748b; color: white; }
+
+.robot-stats {
+    font-size: 0.8rem;
+    color: #94a3b8;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+}
+
+/* Scrollbar styling */
+#robot-sidebar::-webkit-scrollbar {
+    width: 6px;
+}
+#robot-sidebar::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 3px;
+}
+
+.task-list {
+    margin-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    padding-top: 8px;
+}
+
+.task-item {
+    font-size: 0.7rem;
+    color: #94a3b8;
+    padding: 4px 6px;
+    margin-bottom: 4px;
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: 4px;
+    border-left: 2px solid #475569;
+}
+
+.task-item.active {
+    color: #00e5ff;
+    background: rgba(0, 229, 255, 0.1);
+    border-left: 2px solid #00e5ff;
+    font-weight: 600;
+}
