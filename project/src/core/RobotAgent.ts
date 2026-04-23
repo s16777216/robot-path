@@ -50,30 +50,30 @@ export class RobotAgent {
     this.state.taskQueue.push(pos);
     this.initialTasks.push({ ...pos }); // 備份任務
 
-    // 如果目前沒事做，立刻執行新任務
-    if (this.state.status === 'IDLE' || this.state.status === 'ARRIVED') {
-        const nextTask = this.state.taskQueue.shift()!;
-        this.state.targetPos = nextTask;
-        this.state.status = 'IDLE';
-        this.needsReplan = true;
+    // 只有在完全沒有任務執行（ARRIVED）時，才立即切換到 IDLE 並規劃第一個目標
+    if (this.state.status === "ARRIVED") {
+      const nextTask = this.state.taskQueue.shift()!;
+      this.state.targetPos = nextTask;
+      this.state.status = "IDLE";
+      this.needsReplan = true;
     }
   }
 
   public resetToInitial() {
     this.state.currentPos = { ...this.initialPos };
-    
+
     // 從備份中還原任務清單
     if (this.initialTasks.length > 0) {
-        const tasks = JSON.parse(JSON.stringify(this.initialTasks));
-        this.state.targetPos = tasks.shift();
-        this.state.taskQueue = tasks;
-        this.state.status = 'IDLE';
-        this.needsReplan = true;
+      const tasks = JSON.parse(JSON.stringify(this.initialTasks));
+      this.state.targetPos = tasks.shift();
+      this.state.taskQueue = tasks;
+      this.state.status = "IDLE";
+      this.needsReplan = true;
     } else {
-        this.state.targetPos = { ...this.initialPos };
-        this.state.taskQueue = [];
-        this.state.status = 'IDLE';
-        this.needsReplan = false;
+      this.state.targetPos = { ...this.initialPos };
+      this.state.taskQueue = [];
+      this.state.status = "IDLE";
+      this.needsReplan = false;
     }
 
     this.state.currentIndex = 0;
@@ -111,37 +111,49 @@ export class RobotAgent {
 
     // 如果是第一次設定路徑，紀錄為初始任務
     if (this.initialTasks.length === 0 && path.length > 0) {
-        const lastNode = path[path.length - 1];
-        this.initialTasks.push({ x: lastNode.x, y: lastNode.y });
+      const lastNode = path[path.length - 1];
+      this.initialTasks.push({ x: lastNode.x, y: lastNode.y });
+    }
+
+    // 關鍵：立刻鎖定起點
+    if (path.length > 0) {
+      this.dispatcher.requestLock(this.state.id, path[0].nodeId);
     }
   }
 
   public update(deltaTime: number) {
-    if (this.state.status !== 'MOVING' && this.state.status !== 'WAITING') {
-        this.currentSpeed = 0;
-        return;
+    if (this.state.status !== "MOVING" && this.state.status !== "WAITING") {
+      this.currentSpeed = 0;
+      return;
     }
 
     const targetNode = this.state.path[this.state.currentIndex];
     if (!targetNode) {
-        this.state.status = 'ARRIVED';
-        this.currentSpeed = 0;
-        return;
+      this.state.status = "ARRIVED";
+      this.currentSpeed = 0;
+      return;
     }
 
-    // Try to lock the next node
-    const success = this.dispatcher.requestLock(this.state.id, targetNode.nodeId);
-    if (!success) {
-        this.state.status = 'WAITING';
-        this.waitTimer += deltaTime;
-        // 減速停止
-        this.currentSpeed = Math.max(0, this.currentSpeed - this.deceleration * deltaTime);
-        
-        if (this.waitTimer > this.replanThreshold) this.needsReplan = true;
-        return;
+    // 嘗試申請當前目標節點的鎖 (如果還沒拿到的話)
+    const hasLock = this.dispatcher.requestLock(
+      this.state.id,
+      targetNode.nodeId,
+    );
+
+    if (!hasLock) {
+      this.state.status = "WAITING";
+      this.waitTimer += deltaTime;
+      // 減速停止
+      this.currentSpeed = Math.max(
+        0,
+        this.currentSpeed - this.deceleration * deltaTime,
+      );
+
+      if (this.waitTimer > this.replanThreshold) this.needsReplan = true;
+      return;
     }
 
-    this.state.status = 'MOVING';
+    this.state.status = "MOVING";
     this.waitTimer = 0;
 
     // 1. Calculate Distances and Angles
@@ -154,7 +166,9 @@ export class RobotAgent {
     const lastNode = this.state.path[this.state.path.length - 1];
     const distToFinalX = lastNode.x - this.state.currentPos.x;
     const distToFinalY = lastNode.y - this.state.currentPos.y;
-    const distanceToFinal = Math.sqrt(distToFinalX * distToFinalX + distToFinalY * distToFinalY);
+    const distanceToFinal = Math.sqrt(
+      distToFinalX * distToFinalX + distToFinalY * distToFinalY,
+    );
 
     // 3. Smooth Rotation (轉向插值)
     const rotationSpeed = 0.15 * deltaTime;
@@ -163,9 +177,9 @@ export class RobotAgent {
     while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
 
     if (Math.abs(angleDiff) < rotationSpeed) {
-        this.state.rotation = targetAngle;
+      this.state.rotation = targetAngle;
     } else {
-        this.state.rotation += Math.sign(angleDiff) * rotationSpeed;
+      this.state.rotation += Math.sign(angleDiff) * rotationSpeed;
     }
 
     // 4. Speed Control Logic
@@ -174,59 +188,75 @@ export class RobotAgent {
     // 4a. Decelerate when approaching FINAL goal (煞車曲線)
     const brakingDistance = 60; // 進入 60 像素內開始減速
     if (distanceToFinal < brakingDistance) {
-        desiredSpeed = Math.min(desiredSpeed, (distanceToFinal / brakingDistance) * this.maxSpeed + 0.2);
+      desiredSpeed = Math.min(
+        desiredSpeed,
+        (distanceToFinal / brakingDistance) * this.maxSpeed + 0.2,
+      );
     }
 
     // 4b. Decelerate when turning sharply (過彎減速)
-    if (Math.abs(angleDiff) > Math.PI / 6) { // 角度差大於 30 度
-        desiredSpeed = Math.min(desiredSpeed, this.maxSpeed * 0.4);
+    if (Math.abs(angleDiff) > Math.PI / 6) {
+      // 角度差大於 30 度
+      desiredSpeed = Math.min(desiredSpeed, this.maxSpeed * 0.4);
     }
 
     // 4c. Update currentSpeed based on acceleration/deceleration
     if (this.currentSpeed < desiredSpeed) {
-        this.currentSpeed = Math.min(desiredSpeed, this.currentSpeed + this.acceleration * deltaTime);
+      this.currentSpeed = Math.min(
+        desiredSpeed,
+        this.currentSpeed + this.acceleration * deltaTime,
+      );
     } else if (this.currentSpeed > desiredSpeed) {
-        this.currentSpeed = Math.max(desiredSpeed, this.currentSpeed - this.deceleration * deltaTime);
+      this.currentSpeed = Math.max(
+        desiredSpeed,
+        this.currentSpeed - this.deceleration * deltaTime,
+      );
     }
 
     // 5. Apply Movement
-    if (distanceToNext < this.currentSpeed * deltaTime && this.currentSpeed < 1) {
-        // Very close and slow -> Snap to target
-        this.state.currentPos.x = targetNode.x;
-        this.state.currentPos.y = targetNode.y;
-        this.advanceToNextNode();
+    if (
+      distanceToNext < this.currentSpeed * deltaTime &&
+      this.currentSpeed < 1
+    ) {
+      // Very close and slow -> Snap to target
+      this.state.currentPos.x = targetNode.x;
+      this.state.currentPos.y = targetNode.y;
+      this.advanceToNextNode();
     } else {
-        this.state.currentPos.x += Math.cos(this.state.rotation) * this.currentSpeed * deltaTime;
-        this.state.currentPos.y += Math.sin(this.state.rotation) * this.currentSpeed * deltaTime;
-        
-        // Check if we passed the node
-        if (distanceToNext < this.maxSpeed) {
-            this.advanceToNextNode();
-        }
-    }
-}
+      this.state.currentPos.x +=
+        Math.cos(this.state.rotation) * this.currentSpeed * deltaTime;
+      this.state.currentPos.y +=
+        Math.sin(this.state.rotation) * this.currentSpeed * deltaTime;
 
-private advanceToNextNode() {
+      // Check if we passed the node
+      if (distanceToNext < this.maxSpeed) {
+        this.advanceToNextNode();
+      }
+    }
+  }
+
+  private advanceToNextNode() {
+    // 進入新節點，釋放上一個節點的鎖
     if (this.state.currentIndex > 0) {
-        const prevNode = this.state.path[this.state.currentIndex - 1];
-        this.dispatcher.releaseLock(this.state.id, prevNode.nodeId);
+      const prevNode = this.state.path[this.state.currentIndex - 1];
+      this.dispatcher.releaseLock(this.state.id, prevNode.nodeId);
     }
 
     this.state.currentIndex++;
+
     if (this.state.currentIndex >= this.state.path.length) {
-        const lastNode = this.state.path[this.state.currentIndex - 1];
-        this.dispatcher.releaseLock(this.state.id, lastNode.nodeId);
-        
-        if (this.state.taskQueue.length > 0) {
-            // 還有下一個任務
-            const nextTask = this.state.taskQueue.shift()!;
-            this.state.targetPos = nextTask;
-            this.state.status = 'IDLE'; // 設為 IDLE 會讓 main.ts 幫我們導航到 targetPos
-            this.needsReplan = true;
-        } else {
-            this.state.status = 'ARRIVED';
-            this.currentSpeed = 0;
-        }
+      // 抵達最終終點 - 關鍵：不釋放最後一個鎖
+
+      if (this.state.taskQueue.length > 0) {
+        // 還有下一個任務
+        const nextTask = this.state.taskQueue.shift()!;
+        this.state.targetPos = nextTask;
+        this.state.status = "IDLE";
+        this.needsReplan = true;
+      } else {
+        this.state.status = "ARRIVED";
+        this.currentSpeed = 0;
+      }
     }
-}
+  }
 }

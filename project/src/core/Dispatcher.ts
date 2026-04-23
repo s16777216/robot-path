@@ -35,6 +35,12 @@ export class Dispatcher {
         }
     }
 
+    public isNodeAvailable(nodeId: string, requestingRobotId?: string): boolean {
+        const node = this.findNodeById(nodeId);
+        if (!node) return false;
+        return node.lockState === 'FREE' || node.lockedBy === requestingRobotId;
+    }
+
     private findNodeById(id: string): GridNode | null {
         for (const row of this.map.nodes) {
             for (const node of row) {
