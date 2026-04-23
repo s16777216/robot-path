@@ -4,7 +4,13 @@ import { Dispatcher } from "./Dispatcher";
 export class RobotAgent {
   public state: RobotState;
   private dispatcher: Dispatcher;
-  private speed: number = 2;
+
+  // 物理屬性
+  private currentSpeed: number = 0;
+  private maxSpeed: number = 2;
+  private acceleration: number = 0.1;
+  private deceleration: number = 0.15;
+
   private waitTimer: number = 0;
   private replanThreshold: number = 100;
   private waitCount: number = 0; // 記錄連續等待失敗的次數
@@ -29,14 +35,18 @@ export class RobotAgent {
       priority,
     };
     this.dispatcher = dispatcher;
+
+    // 優先級越高，速度越快 (2.0 ~ 4.0)
+    this.maxSpeed = 2 + (priority * 0.2);
+
     this.resetReplanThreshold();
   }
 
   private resetReplanThreshold() {
-    // 優先級越高，等待越久才決定繞路 (堅持走原路徑)
-    // 優先級 1: ~100 幀就決定繞路
-    // 優先級 10: ~1000 幀才決定繞路
-    const base = this.state.priority * 100 + Math.random() * 100;
+    // 優先級越高，反應越快 (反應時間越短，立即找新路)
+    // 優先級 10: 約 30 幀就重算
+    // 優先級 1: 約 400 幀才重算 (傾向原地等待禮讓)
+    const base = (11 - this.state.priority) * 40 + Math.random() * 50;
     const multiplier = Math.pow(1.5, this.waitCount);
     this.replanThreshold = base * multiplier;
   }
@@ -59,68 +69,107 @@ export class RobotAgent {
   }
 
   public update(deltaTime: number) {
-    if (this.state.status !== "MOVING" && this.state.status !== "WAITING")
-      return;
+    if (this.state.status !== 'MOVING' && this.state.status !== 'WAITING') {
+        this.currentSpeed = 0;
+        return;
+    }
 
     const targetNode = this.state.path[this.state.currentIndex];
     if (!targetNode) {
-      this.state.status = "ARRIVED";
-      return;
+        this.state.status = 'ARRIVED';
+        this.currentSpeed = 0;
+        return;
     }
 
     // Try to lock the next node
-    const success = this.dispatcher.requestLock(
-      this.state.id,
-      targetNode.nodeId,
-    );
+    const success = this.dispatcher.requestLock(this.state.id, targetNode.nodeId);
     if (!success) {
-      this.state.status = "WAITING";
-      this.waitTimer += deltaTime;
-      if (this.waitTimer > this.replanThreshold) this.needsReplan = true;
-      return;
+        this.state.status = 'WAITING';
+        this.waitTimer += deltaTime;
+        // 減速停止
+        this.currentSpeed = Math.max(0, this.currentSpeed - this.deceleration * deltaTime);
+        
+        if (this.waitTimer > this.replanThreshold) this.needsReplan = true;
+        return;
     }
 
-    this.state.status = "MOVING";
+    this.state.status = 'MOVING';
     this.waitTimer = 0;
 
-    // 1. Calculate Target Angle
+    // 1. Calculate Distances and Angles
     const dx = targetNode.x - this.state.currentPos.x;
     const dy = targetNode.y - this.state.currentPos.y;
+    const distanceToNext = Math.sqrt(dx * dx + dy * dy);
     const targetAngle = Math.atan2(dy, dx);
-    const distance = Math.sqrt(dx * dx + dy * dy);
 
-    // 2. Smooth Rotation (轉向插值)
-    const rotationSpeed = 0.1 * deltaTime;
-    let diff = targetAngle - this.state.rotation;
-    while (diff < -Math.PI) diff += Math.PI * 2;
-    while (diff > Math.PI) diff -= Math.PI * 2;
+    // 2. Calculate Distance to FINAL goal
+    const lastNode = this.state.path[this.state.path.length - 1];
+    const distToFinalX = lastNode.x - this.state.currentPos.x;
+    const distToFinalY = lastNode.y - this.state.currentPos.y;
+    const distanceToFinal = Math.sqrt(distToFinalX * distToFinalX + distToFinalY * distToFinalY);
 
-    if (Math.abs(diff) < rotationSpeed) {
-      this.state.rotation = targetAngle;
+    // 3. Smooth Rotation (轉向插值)
+    const rotationSpeed = 0.15 * deltaTime;
+    let angleDiff = targetAngle - this.state.rotation;
+    while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+    while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+
+    if (Math.abs(angleDiff) < rotationSpeed) {
+        this.state.rotation = targetAngle;
     } else {
-      this.state.rotation += Math.sign(diff) * rotationSpeed;
+        this.state.rotation += Math.sign(angleDiff) * rotationSpeed;
     }
 
-    // 3. Move only if pointing roughly in the right direction (Optional, let's just move)
-    if (distance < this.speed) {
-      this.state.currentPos.x = targetNode.x;
-      this.state.currentPos.y = targetNode.y;
+    // 4. Speed Control Logic
+    let desiredSpeed = this.maxSpeed;
 
-      if (this.state.currentIndex > 0) {
+    // 4a. Decelerate when approaching FINAL goal (煞車曲線)
+    const brakingDistance = 60; // 進入 60 像素內開始減速
+    if (distanceToFinal < brakingDistance) {
+        desiredSpeed = Math.min(desiredSpeed, (distanceToFinal / brakingDistance) * this.maxSpeed + 0.2);
+    }
+
+    // 4b. Decelerate when turning sharply (過彎減速)
+    if (Math.abs(angleDiff) > Math.PI / 6) { // 角度差大於 30 度
+        desiredSpeed = Math.min(desiredSpeed, this.maxSpeed * 0.4);
+    }
+
+    // 4c. Update currentSpeed based on acceleration/deceleration
+    if (this.currentSpeed < desiredSpeed) {
+        this.currentSpeed = Math.min(desiredSpeed, this.currentSpeed + this.acceleration * deltaTime);
+    } else if (this.currentSpeed > desiredSpeed) {
+        this.currentSpeed = Math.max(desiredSpeed, this.currentSpeed - this.deceleration * deltaTime);
+    }
+
+    // 5. Apply Movement
+    if (distanceToNext < this.currentSpeed * deltaTime && this.currentSpeed < 1) {
+        // Very close and slow -> Snap to target
+        this.state.currentPos.x = targetNode.x;
+        this.state.currentPos.y = targetNode.y;
+        this.advanceToNextNode();
+    } else {
+        this.state.currentPos.x += Math.cos(this.state.rotation) * this.currentSpeed * deltaTime;
+        this.state.currentPos.y += Math.sin(this.state.rotation) * this.currentSpeed * deltaTime;
+        
+        // Check if we passed the node
+        if (distanceToNext < this.maxSpeed) {
+            this.advanceToNextNode();
+        }
+    }
+}
+
+private advanceToNextNode() {
+    if (this.state.currentIndex > 0) {
         const prevNode = this.state.path[this.state.currentIndex - 1];
         this.dispatcher.releaseLock(this.state.id, prevNode.nodeId);
-      }
+    }
 
-      this.state.currentIndex++;
-      if (this.state.currentIndex >= this.state.path.length) {
-        this.state.status = "ARRIVED";
+    this.state.currentIndex++;
+    if (this.state.currentIndex >= this.state.path.length) {
+        this.state.status = 'ARRIVED';
+        this.currentSpeed = 0;
         const lastNode = this.state.path[this.state.currentIndex - 1];
         this.dispatcher.releaseLock(this.state.id, lastNode.nodeId);
-      }
-    } else {
-      // Forward movement
-      this.state.currentPos.x += Math.cos(this.state.rotation) * this.speed;
-      this.state.currentPos.y += Math.sin(this.state.rotation) * this.speed;
     }
-  }
+}
 }
