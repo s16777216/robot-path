@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Robot Path Simulation - Central Dispatcher</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="ui-overlay">
+      <h1>AGV 控制面板</h1>
+      <p>點擊按鈕後，在地圖上選擇起點與終點</p>
+      <div class="controls">
+        <button id="add-robot-btn">➕ 添加機器人</button>
+        <button id="clear-btn">🧹 清除所有</button>
+      </div>
+      <div id="status-panel">
+        <div class="status-item">狀態: <span id="current-mode">瀏覽模式</span></div>
+        <div class="status-item">機器人數量: <span id="robot-count">0</span></div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

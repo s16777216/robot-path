@@ -1,0 +1,92 @@
+import type { GridNode, PathNode } from './types';
+import { MapModel } from './MapModel';
+
+export class PathFinder {
+    private map: MapModel;
+
+    constructor(map: MapModel) {
+        this.map = map;
+    }
+
+    public findPath(start: GridNode, end: GridNode): PathNode[] | null {
+        console.log(`[PathFinder] Starting search from ${start.id} to ${end.id}`);
+        const openSet: GridNode[] = [start];
+        const closedSet: Set<string> = new Set();
+        const cameFrom: Map<string, GridNode> = new Map();
+
+        const gScore: Map<string, number> = new Map();
+        gScore.set(start.id, 0);
+
+        const fScore: Map<string, number> = new Map();
+        fScore.set(start.id, this.heuristic(start, end));
+
+        let iterations = 0;
+        const MAX_ITERATIONS = 5000; // 安全閥
+
+        while (openSet.length > 0) {
+            iterations++;
+            if (iterations > MAX_ITERATIONS) {
+                console.error("[PathFinder] Max iterations reached! Possible infinite loop or path too complex.");
+                return null;
+            }
+
+            // Get node with lowest fScore
+            let current = openSet[0];
+            let lowestF = fScore.get(current.id) || Infinity;
+            let currentIndex = 0;
+
+            for (let i = 1; i < openSet.length; i++) {
+                const score = fScore.get(openSet[i].id) || Infinity;
+                if (score < lowestF) {
+                    lowestF = score;
+                    current = openSet[i];
+                    currentIndex = i;
+                }
+            }
+
+            if (current.id === end.id) {
+                console.log(`[PathFinder] Path found in ${iterations} iterations`);
+                return this.reconstructPath(cameFrom, current);
+            }
+
+            openSet.splice(currentIndex, 1);
+            closedSet.add(current.id);
+
+            for (const neighbor of this.map.getNeighbors(current)) {
+                if (closedSet.has(neighbor.id)) continue;
+
+                const tentativeGScore = (gScore.get(current.id) || 0) + 1;
+
+                if (tentativeGScore < (gScore.get(neighbor.id) || Infinity)) {
+                    cameFrom.set(neighbor.id, current);
+                    gScore.set(neighbor.id, tentativeGScore);
+                    fScore.set(neighbor.id, tentativeGScore + this.heuristic(neighbor, end));
+
+                    if (!openSet.find(n => n.id === neighbor.id)) {
+                        openSet.push(neighbor);
+                    }
+                }
+            }
+        }
+
+        console.warn(`[PathFinder] No path found after ${iterations} iterations`);
+        return null;
+    }
+
+    private heuristic(a: GridNode, b: GridNode): number {
+        // Manhattan distance (Grid distance)
+        return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+    }
+
+    private reconstructPath(cameFrom: Map<string, GridNode>, current: GridNode): PathNode[] {
+        const totalPath: PathNode[] = [{ nodeId: current.id, x: current.x, y: current.y }];
+        let curr = current;
+        let safety = 0;
+        while (cameFrom.has(curr.id) && safety < 1000) {
+            curr = cameFrom.get(curr.id)!;
+            totalPath.unshift({ nodeId: curr.id, x: curr.x, y: curr.y });
+            safety++;
+        }
+        return totalPath;
+    }
+}

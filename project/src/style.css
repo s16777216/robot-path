@@ -1,0 +1,103 @@
+:root {
+  font-family: 'Inter', system-ui, Avenir, Helvetica, Arial, sans-serif;
+  background-color: #1e1e1e;
+  color: white;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+}
+
+#ui-overlay {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  background: rgba(15, 23, 42, 0.85);
+  backdrop-filter: blur(10px);
+  padding: 20px;
+  border-radius: 12px;
+  pointer-events: auto; /* Enable clicks */
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  width: 250px;
+}
+
+h1 {
+  margin: 0 0 10px 0;
+  font-size: 1.4rem;
+  color: #00e5ff;
+  font-weight: 700;
+}
+
+p {
+  margin: 0 0 20px 0;
+  font-size: 0.85rem;
+  color: #94a3b8;
+  line-height: 1.4;
+}
+
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+button {
+  background: #334155;
+  color: white;
+  border: none;
+  padding: 10px 15px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: all 0.2s;
+  text-align: left;
+}
+
+button:hover {
+  background: #475569;
+  transform: translateY(-1px);
+}
+
+button#add-robot-btn {
+  background: #0ea5e9;
+}
+
+button#add-robot-btn:hover {
+  background: #0284c7;
+}
+
+button#add-robot-btn.active {
+  background: #f43f5e;
+  animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+  0% { opacity: 1; }
+  50% { opacity: 0.7; }
+  100% { opacity: 1; }
+}
+
+#status-panel {
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  padding-top: 15px;
+  font-size: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.status-item {
+  color: #cbd5e1;
+}
+
+span {
+  color: white;
+  font-weight: 600;
+}
+
+#current-mode {
+  color: #0ea5e9;
+}
