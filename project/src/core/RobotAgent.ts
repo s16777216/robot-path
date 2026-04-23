@@ -36,6 +36,7 @@ export class RobotAgent {
       color,
       rotation: 0,
       priority,
+      createdAt: Date.now(),
       taskQueue: [],
     };
     this.dispatcher = dispatcher;

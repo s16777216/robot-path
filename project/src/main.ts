@@ -327,7 +327,8 @@ async function init() {
       const endNode = node;
 
       if (startNode && endNode) {
-        const priority = Math.floor(Math.random() * 10) + 1; // 1 ~ 10
+        // 優先度根據建立順序：第一台為 10，以此類推，最小為 1
+        const priority = Math.max(1, 10 - robots.length);
         const robotId = `R${robots.length + 1}(P${priority})`;
         const newRobot = new RobotAgent(
           robotId,

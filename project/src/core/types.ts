@@ -32,5 +32,6 @@ export interface RobotState {
     color: number;
     rotation: number; // 弧度 (Radians)
     priority: number; // 數字越大優先級越高
+    createdAt: number; // 建立時間戳記
     taskQueue: Point[]; // 待處理的任務目標點
 }
