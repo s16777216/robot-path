@@ -55,7 +55,11 @@ export class PathFinder {
             for (const neighbor of this.map.getNeighbors(current)) {
                 if (closedSet.has(neighbor.id)) continue;
 
-                const tentativeGScore = (gScore.get(current.id) || 0) + 1;
+                // 計算真實距離成本
+                const dx = neighbor.x - current.x;
+                const dy = neighbor.y - current.y;
+                const dist = Math.sqrt(dx * dx + dy * dy) / this.map.cellSize;
+                const tentativeGScore = (gScore.get(current.id) || 0) + dist;
 
                 if (tentativeGScore < (gScore.get(neighbor.id) || Infinity)) {
                     cameFrom.set(neighbor.id, current);
@@ -74,8 +78,10 @@ export class PathFinder {
     }
 
     private heuristic(a: GridNode, b: GridNode): number {
-        // Manhattan distance (Grid distance)
-        return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+        // 使用歐幾里德距離作為啟發函數
+        const dx = (a.x - b.x) / this.map.cellSize;
+        const dy = (a.y - b.y) / this.map.cellSize;
+        return Math.sqrt(dx * dx + dy * dy);
     }
 
     private reconstructPath(cameFrom: Map<string, GridNode>, current: GridNode): PathNode[] {

@@ -30,4 +30,6 @@ export interface RobotState {
     currentIndex: number;
     status: RobotStatus;
     color: number;
+    rotation: number; // 弧度 (Radians)
+    priority: number; // 數字越大優先級越高
 }

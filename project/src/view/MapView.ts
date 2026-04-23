@@ -28,9 +28,13 @@ export class MapView {
                 if (node.isObstacle) {
                     this.graphics.rect(x, y, this.map.cellSize, this.map.cellSize).fill(0x555555);
                 } else if (node.lockState === 'LOCKED') {
+                    // 顯示鎖定區域
                     this.graphics.rect(x, y, this.map.cellSize, this.map.cellSize).fill({ color: 0xff0000, alpha: 0.2 });
                 } else {
-                    this.graphics.rect(x, y, this.map.cellSize, this.map.cellSize).stroke({ color: 0x333333, width: 1 });
+                    // 一般格子：加上幾乎透明的填充以捕捉點擊事件
+                    this.graphics.rect(x, y, this.map.cellSize, this.map.cellSize)
+                        .fill({ color: 0x000000, alpha: 0.01 }) 
+                        .stroke({ color: 0x333333, width: 1 });
                 }
             }
         }

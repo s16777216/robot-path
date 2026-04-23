@@ -45,18 +45,23 @@ export class MapModel {
         const row = Math.floor(node.y / this.cellSize);
         const neighbors: GridNode[] = [];
 
-        const directions = [
-            { dx: 0, dy: -1 }, // Up
-            { dx: 0, dy: 1 },  // Down
-            { dx: -1, dy: 0 }, // Left
-            { dx: 1, dy: 0 },  // Right
-        ];
+        // 8 方向偵測
+        for (let dr = -1; dr <= 1; dr++) {
+            for (let dc = -1; dc <= 1; dc++) {
+                if (dr === 0 && dc === 0) continue; // 跳過自己
 
-        for (const dir of directions) {
-            const r = row + dir.dy;
-            const c = col + dir.dx;
-            if (this.nodes[r] && this.nodes[r][c] && !this.nodes[r][c].isObstacle) {
-                neighbors.push(this.nodes[r][c]);
+                const r = row + dr;
+                const c = col + dc;
+
+                if (this.nodes[r] && this.nodes[r][c] && !this.nodes[r][c].isObstacle) {
+                    // 如果是對角線移動，檢查是否有「穿牆」問題（兩個相鄰側邊不能同時是障礙物）
+                    if (Math.abs(dr) + Math.abs(dc) === 2) {
+                        if (this.nodes[row + dr][col].isObstacle || this.nodes[row][col + dc].isObstacle) {
+                            continue; 
+                        }
+                    }
+                    neighbors.push(this.nodes[r][c]);
+                }
             }
         }
 

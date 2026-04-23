@@ -26,20 +26,37 @@ async function init() {
     app.pixiApp.stage.addChild(robotView.view);
 
     // 3. UI State
-    let mode: 'IDLE' | 'SELECT_START' | 'SELECT_END' = 'IDLE';
+    let mode: 'IDLE' | 'SELECT_START' | 'SELECT_END' | 'EDIT_OBSTACLES' = 'IDLE';
     let tempStart: { x: number, y: number } | null = null;
     let nextColor = 0x00ff00;
+    let isPainting = false;
+    let paintMode: 'ADD' | 'REMOVE' = 'ADD';
 
     const addBtn = document.getElementById('add-robot-btn') as HTMLButtonElement;
     const clearBtn = document.getElementById('clear-btn') as HTMLButtonElement;
+    const playPauseBtn = document.getElementById('play-pause-btn') as HTMLButtonElement;
+    const editBtn = document.getElementById('edit-map-btn') as HTMLButtonElement;
     const modeText = document.getElementById('current-mode')!;
     const countText = document.getElementById('robot-count')!;
 
+    let isSimulating = false;
+
     const updateUI = () => {
         countText.innerText = robots.length.toString();
+        
+        if (isSimulating) {
+            playPauseBtn.innerText = '⏸ 暫停模擬';
+            playPauseBtn.classList.add('paused');
+        } else {
+            playPauseBtn.innerText = '▶ 播放模擬';
+            playPauseBtn.classList.remove('paused');
+        }
+
+        editBtn.classList.toggle('active', mode === 'EDIT_OBSTACLES');
+
         if (mode === 'IDLE') {
-            modeText.innerText = '瀏覽模式';
-            modeText.style.color = '#0ea5e9';
+            modeText.innerText = isSimulating ? '模擬運行中' : '瀏覽模式 (暫停)';
+            modeText.style.color = isSimulating ? '#22c55e' : '#0ea5e9';
             addBtn.classList.remove('active');
             addBtn.innerText = '➕ 添加機器人';
         } else if (mode === 'SELECT_START') {
@@ -47,15 +64,28 @@ async function init() {
             modeText.style.color = '#f43f5e';
             addBtn.classList.add('active');
             addBtn.innerText = '⏹ 取消選取';
-        } else {
+        } else if (mode === 'SELECT_END') {
             modeText.innerText = '請選擇終點...';
             modeText.style.color = '#f43f5e';
+        } else if (mode === 'EDIT_OBSTACLES') {
+            modeText.innerText = '編輯地圖中 (拖曳繪製)';
+            modeText.style.color = '#6366f1';
         }
     };
 
     // 4. Interaction logic
+    playPauseBtn.onclick = () => {
+        isSimulating = !isSimulating;
+        updateUI();
+    };
+
+    editBtn.onclick = () => {
+        mode = mode === 'EDIT_OBSTACLES' ? 'IDLE' : 'EDIT_OBSTACLES';
+        updateUI();
+    };
+
     addBtn.onclick = () => {
-        if (mode === 'IDLE') {
+        if (mode === 'IDLE' || mode === 'EDIT_OBSTACLES') {
             mode = 'SELECT_START';
             nextColor = Math.floor(Math.random() * 16777215);
         } else {
@@ -66,22 +96,32 @@ async function init() {
     };
 
     clearBtn.onclick = () => {
-        // Release all locks
         robots.forEach(r => {
             r.state.path.forEach(p => dispatcher.releaseLock(r.state.id, p.nodeId));
         });
         robots.length = 0;
+        isSimulating = false;
         mode = 'IDLE';
         tempStart = null;
         updateUI();
     };
 
     app.pixiApp.stage.eventMode = 'static';
+    
     app.pixiApp.stage.on('pointerdown', (event) => {
         const pos = event.global;
         const node = map.getNodeAt(pos.x, pos.y);
         
-        if (!node || node.isObstacle) return;
+        if (!node) return;
+
+        if (mode === 'EDIT_OBSTACLES') {
+            isPainting = true;
+            paintMode = node.isObstacle ? 'REMOVE' : 'ADD';
+            node.isObstacle = paintMode === 'ADD';
+            return;
+        }
+
+        if (node.isObstacle) return;
 
         if (mode === 'SELECT_START') {
             tempStart = { x: node.x, y: node.y };
@@ -92,15 +132,17 @@ async function init() {
             const endNode = node;
             
             if (startNode && endNode) {
-                const robotId = `Robot_${robots.length + 1}`;
-                const newRobot = new RobotAgent(robotId, tempStart, nextColor, dispatcher);
+                const priority = Math.floor(Math.random() * 10) + 1; // 1 ~ 10
+                const robotId = `R${robots.length + 1}(P${priority})`;
+                const newRobot = new RobotAgent(robotId, tempStart, nextColor, dispatcher, priority);
                 const path = pathFinder.findPath(startNode, endNode);
                 
                 if (path) {
                     newRobot.setPath(path);
                     robots.push(newRobot);
+                    console.log(`[System] Created ${robotId} with priority ${priority}`);
                 } else {
-                    alert("無法規劃路徑！請檢查障礙物。");
+                    alert("無法規劃路徑！");
                 }
             }
             
@@ -110,31 +152,56 @@ async function init() {
         }
     });
 
-    // 5. Add some default obstacles (Optional)
+    app.pixiApp.stage.on('pointermove', (event) => {
+        if (!isPainting || mode !== 'EDIT_OBSTACLES') return;
+        const pos = event.global;
+        const node = map.getNodeAt(pos.x, pos.y);
+        if (node) {
+            node.isObstacle = paintMode === 'ADD';
+        }
+    });
+
+    app.pixiApp.stage.on('pointerup', () => {
+        isPainting = false;
+    });
+
+    app.pixiApp.stage.on('pointerupoutside', () => {
+        isPainting = false;
+    });
+
+    // 5. Add some default obstacles
     for (let i = 5; i < 15; i++) map.setObstacle(15, i, true);
     for (let i = 10; i < 25; i++) map.setObstacle(i, 8, true);
 
     // 6. Animation Loop
     app.pixiApp.ticker.add((time) => {
-        for (const robot of robots) {
-            robot.update(time.deltaTime);
+        if (isSimulating) {
+            // 關鍵：依優先級排序 (從大到小)，讓優先級高的先申請資源
+            robots.sort((a, b) => b.state.priority - a.state.priority);
 
-            if (robot.needsReplan) {
-                const currentNode = map.getNodeAt(robot.state.currentPos.x, robot.state.currentPos.y);
-                // We'd need to store the original target. Let's assume the last node in path was target.
-                const lastPathNode = robot.state.path[robot.state.path.length - 1];
-                if (currentNode && lastPathNode) {
-                    const targetNode = map.getNodeAt(lastPathNode.x, lastPathNode.y);
-                    const blockedNode = robot.state.path[robot.state.currentIndex];
-                    
-                    if (targetNode && blockedNode) {
-                        const mapNode = map.getNodeAt(blockedNode.x, blockedNode.y);
-                        if (mapNode) {
-                            mapNode.isObstacle = true;
-                            const newPath = pathFinder.findPath(currentNode, targetNode);
-                            mapNode.isObstacle = false;
-                            if (newPath) robot.setPath(newPath);
-                            else robot.needsReplan = false; // Prevent spam
+            for (const robot of robots) {
+                robot.update(time.deltaTime);
+
+                if (robot.needsReplan) {
+                    const currentNode = map.getNodeAt(robot.state.currentPos.x, robot.state.currentPos.y);
+                    const lastPathNode = robot.state.path[robot.state.path.length - 1];
+                    if (currentNode && lastPathNode) {
+                        const targetNode = map.getNodeAt(lastPathNode.x, lastPathNode.y);
+                        const blockedNode = robot.state.path[robot.state.currentIndex];
+                        
+                        if (targetNode && blockedNode) {
+                            const mapNode = map.getNodeAt(blockedNode.x, blockedNode.y);
+                            if (mapNode) {
+                                mapNode.isObstacle = true;
+                                const newPath = pathFinder.findPath(currentNode, targetNode);
+                                mapNode.isObstacle = false;
+                                if (newPath) {
+                                    robot.setPath(newPath);
+                                } else {
+                                    robot.incrementWaitCount();
+                                    robot.needsReplan = false;
+                                }
+                            }
                         }
                     }
                 }

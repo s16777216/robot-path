@@ -28,7 +28,7 @@ export class RobotView {
         }
 
         for (const robot of this.robots) {
-            const { currentPos, color, status, path, currentIndex } = robot.state;
+            const { currentPos, color, status, path, currentIndex, rotation } = robot.state;
 
             // Draw path
             if (path.length > 0 && currentIndex < path.length) {
@@ -39,12 +39,30 @@ export class RobotView {
                 this.graphics.stroke({ color: color, width: 2, alpha: 0.3 });
             }
 
-            // Draw robot body
-            this.graphics.circle(currentPos.x, currentPos.y, 12).fill(color).stroke({ color: 0xffffff, width: 1 });
+            // Draw robot body (Triangle pointing to rotation)
+            const size = 15;
+            // Calculate triangle vertices
+            const p1 = {
+                x: currentPos.x + Math.cos(rotation) * size,
+                y: currentPos.y + Math.sin(rotation) * size
+            };
+            const p2 = {
+                x: currentPos.x + Math.cos(rotation + (Math.PI * 2.5) / 3) * size * 0.8,
+                y: currentPos.y + Math.sin(rotation + (Math.PI * 2.5) / 3) * size * 0.8
+            };
+            const p3 = {
+                x: currentPos.x + Math.cos(rotation - (Math.PI * 2.5) / 3) * size * 0.8,
+                y: currentPos.y + Math.sin(rotation - (Math.PI * 2.5) / 3) * size * 0.8
+            };
+
+            this.graphics
+                .poly([p1.x, p1.y, p2.x, p2.y, p3.x, p3.y])
+                .fill(color)
+                .stroke({ color: 0xffffff, width: 2 });
             
-            // Draw ID text or indicator
+            // Draw status indicator
             if (status === 'WAITING') {
-                this.graphics.circle(currentPos.x, currentPos.y, 18).stroke({ width: 2, color: 0xffff00, alpha: 0.8 });
+                this.graphics.circle(currentPos.x, currentPos.y, 22).stroke({ width: 2, color: 0xffff00, alpha: 0.8 });
             }
         }
     }

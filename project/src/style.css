@@ -61,6 +61,33 @@ button:hover {
   transform: translateY(-1px);
 }
 
+button.primary {
+  background: #22c55e;
+  font-size: 1.1rem;
+  margin-bottom: 5px;
+}
+
+button.primary:hover {
+  background: #16a34a;
+}
+
+button.primary.paused {
+  background: #f59e0b;
+}
+
+button#edit-map-btn {
+  background: #6366f1;
+}
+
+button#edit-map-btn:hover {
+  background: #4f46e5;
+}
+
+button#edit-map-btn.active {
+  background: #f43f5e;
+  animation: pulse 1.5s infinite;
+}
+
 button#add-robot-btn {
   background: #0ea5e9;
 }
