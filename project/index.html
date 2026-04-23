@@ -7,29 +7,36 @@
     <title>Robot Path Simulation - Central Dispatcher</title>
   </head>
   <body>
-    <div id="app"></div>
-    <div id="ui-overlay">
-      <h1>AGV 控制面板</h1>
-      <p>點擊按鈕後，在地圖上選擇起點與終點</p>
-      <div class="controls">
-        <button id="play-pause-btn" class="primary">▶ 播放模擬</button>
-        <button id="edit-map-btn">🧱 編輯地圖</button>
-        <button id="add-robot-btn">➕ 添加機器人</button>
-        <button id="clear-btn">🧹 清除所有</button>
-        <button id="reset-pos-btn">🔄 重置位置</button>
-      </div>
-      <div id="status-panel">
-        <div class="status-item">狀態: <span id="current-mode">瀏覽模式</span></div>
-        <div class="status-item">機器人數量: <span id="robot-count">0</span></div>
-      </div>
-    </div>
+    <div class="app-container">
+      <!-- 左側地圖區 -->
+      <main class="map-area">
+        <div id="app"></div>
+        <div id="map-header">
+          <h1>AGV 控制系統</h1>
+          <p id="current-mode">瀏覽模式</p>
+        </div>
+      </main>
 
-    <!-- 機器人資訊側邊欄 -->
-    <div id="robot-sidebar">
-      <h3>🤖 機器人列表</h3>
-      <div id="robot-list">
-        <!-- 內容由 JS 動態生成 -->
-      </div>
+      <!-- 右側固定側邊欄 -->
+      <aside id="sidebar">
+        <div class="sidebar-section">
+          <h3>🎮 控制中心</h3>
+          <div class="button-grid">
+            <button id="play-pause-btn" title="播放/暫停"></button>
+            <button id="edit-map-btn" title="編輯地圖">🧱</button>
+            <button id="add-robot-btn" title="添加機器人">➕</button>
+            <button id="reset-pos-btn" title="重置位置">🔄</button>
+            <button id="clear-btn" class="danger-btn" title="清除所有機器人">🧹</button>
+          </div>
+        </div>
+
+        <div class="sidebar-section robot-list-section">
+          <h3>🤖 機器人列表 (<span id="robot-count">0</span>)</h3>
+          <div id="robot-list">
+            <!-- 由 JS 動態生成 -->
+          </div>
+        </div>
+      </aside>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -12,8 +12,13 @@ async function init() {
   await app.init();
 
   // 1. Setup Core
+  const mapArea = document.querySelector(".map-area") as HTMLElement;
   const cellSize = 40;
-  const map = new MapModel(window.innerWidth, window.innerHeight, cellSize);
+  const map = new MapModel(
+    mapArea.clientWidth,
+    mapArea.clientHeight,
+    cellSize,
+  );
   const dispatcher = new Dispatcher(map);
   const pathFinder = new PathFinder(map);
 
@@ -154,10 +159,8 @@ async function init() {
     updateRobotSidebar();
 
     if (isSimulating) {
-      playPauseBtn.innerText = "⏸ 暫停模擬";
       playPauseBtn.classList.add("paused");
     } else {
-      playPauseBtn.innerText = "▶ 播放模擬";
       playPauseBtn.classList.remove("paused");
     }
 
@@ -172,12 +175,10 @@ async function init() {
         modeText.style.color = isSimulating ? "#22c55e" : "#0ea5e9";
       }
       addBtn.classList.remove("active");
-      addBtn.innerText = "➕ 添加機器人";
     } else if (mode === "SELECT_START") {
       modeText.innerText = "請選擇起點...";
       modeText.style.color = "#f43f5e";
       addBtn.classList.add("active");
-      addBtn.innerText = "⏹ 取消選取";
     } else if (mode === "SELECT_END") {
       modeText.innerText = "請選擇終點...";
       modeText.style.color = "#f43f5e";

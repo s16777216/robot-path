@@ -6,8 +6,8 @@ export class App {
     public async init() {
         this.pixiApp = new Application();
         await this.pixiApp.init({
-            resizeTo: window,
-            backgroundColor: 0x1e1e1e,
+            resizeTo: document.querySelector('.map-area') as HTMLElement,
+            backgroundColor: 0x1e293b,
             antialias: true,
             resolution: window.devicePixelRatio || 1,
             autoDensity: true,
