@@ -36,6 +36,7 @@ async function init() {
     const addBtn = document.getElementById('add-robot-btn') as HTMLButtonElement;
     const clearBtn = document.getElementById('clear-btn') as HTMLButtonElement;
     const playPauseBtn = document.getElementById('play-pause-btn') as HTMLButtonElement;
+    const resetPosBtn = document.getElementById('reset-pos-btn') as HTMLButtonElement;
     const editBtn = document.getElementById('edit-map-btn') as HTMLButtonElement;
     const modeText = document.getElementById('current-mode')!;
     const countText = document.getElementById('robot-count')!;
@@ -82,6 +83,27 @@ async function init() {
     // 4. Interaction logic
     playPauseBtn.onclick = () => {
         isSimulating = !isSimulating;
+        updateUI();
+    };
+
+    resetPosBtn.onclick = () => {
+        isSimulating = false;
+        robots.forEach(r => {
+            // 釋放所有鎖定
+            r.state.path.forEach(p => dispatcher.releaseLock(r.state.id, p.nodeId));
+            r.resetToInitial();
+            
+            // 立即重新計算路徑以供預覽
+            if (r.state.status === 'IDLE' || r.state.status === 'MOVING' || r.state.status === 'WAITING') {
+                const startNode = map.getNodeAt(r.state.currentPos.x, r.state.currentPos.y);
+                const endNode = map.getNodeAt(r.state.targetPos.x, r.state.targetPos.y);
+                if (startNode && endNode) {
+                    const path = pathFinder.findPath(startNode, endNode);
+                    if (path) r.setPath(path);
+                }
+            }
+        });
+        selectedRobotId = null;
         updateUI();
     };
 

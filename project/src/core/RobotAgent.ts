@@ -4,6 +4,8 @@ import { Dispatcher } from "./Dispatcher";
 export class RobotAgent {
   public state: RobotState;
   private dispatcher: Dispatcher;
+  private initialPos: Point;
+  private initialTasks: Point[] = []; // 儲存所有指派過的任務點
 
   // 物理屬性
   private currentSpeed: number = 0;
@@ -23,6 +25,7 @@ export class RobotAgent {
     dispatcher: Dispatcher,
     priority: number,
   ) {
+    this.initialPos = { ...startPos };
     this.state = {
       id,
       currentPos: { ...startPos },
@@ -45,6 +48,8 @@ export class RobotAgent {
 
   public addTask(pos: Point) {
     this.state.taskQueue.push(pos);
+    this.initialTasks.push({ ...pos }); // 備份任務
+
     // 如果目前沒事做，立刻執行新任務
     if (this.state.status === 'IDLE' || this.state.status === 'ARRIVED') {
         const nextTask = this.state.taskQueue.shift()!;
@@ -52,6 +57,31 @@ export class RobotAgent {
         this.state.status = 'IDLE';
         this.needsReplan = true;
     }
+  }
+
+  public resetToInitial() {
+    this.state.currentPos = { ...this.initialPos };
+    
+    // 從備份中還原任務清單
+    if (this.initialTasks.length > 0) {
+        const tasks = JSON.parse(JSON.stringify(this.initialTasks));
+        this.state.targetPos = tasks.shift();
+        this.state.taskQueue = tasks;
+        this.state.status = 'IDLE';
+        this.needsReplan = true;
+    } else {
+        this.state.targetPos = { ...this.initialPos };
+        this.state.taskQueue = [];
+        this.state.status = 'IDLE';
+        this.needsReplan = false;
+    }
+
+    this.state.currentIndex = 0;
+    this.state.path = [];
+    this.currentSpeed = 0;
+    this.waitTimer = 0;
+    this.waitCount = 0;
+    this.resetReplanThreshold();
   }
 
   private resetReplanThreshold() {
@@ -78,6 +108,12 @@ export class RobotAgent {
     this.waitCount = 0; // 成功移動，重置失敗次數
     this.needsReplan = false;
     this.resetReplanThreshold();
+
+    // 如果是第一次設定路徑，紀錄為初始任務
+    if (this.initialTasks.length === 0 && path.length > 0) {
+        const lastNode = path[path.length - 1];
+        this.initialTasks.push({ x: lastNode.x, y: lastNode.y });
+    }
   }
 
   public update(deltaTime: number) {

@@ -79,6 +79,15 @@ button#edit-map-btn {
   background: #6366f1;
 }
 
+button#reset-pos-btn {
+    background-color: #64748b;
+    color: white;
+}
+
+#reset-pos-btn:hover {
+    background-color: #475569;
+}
+
 button#edit-map-btn:hover {
   background: #4f46e5;
 }
